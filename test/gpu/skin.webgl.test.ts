@@ -17,20 +17,20 @@
 //  • a kept low layer gives what a full run gives, and a Smoothing or
 //    Texture change redraws one draw;
 //  • while painting, a stroke runs no pass and builds no program, and each
-//    dab's tint costs well under a frame (the coverage bake's cost is logged).
+//    dab's edit costs well under a frame (the coverage bake's cost is logged).
 //
 // Frames are read at "pre-output" as drawn: with the open probe and no other
 // stage, that is `lin` as the stage left it, linear, sign and headroom intact.
 
 import { describe, expect, it } from "vitest";
-import { makeDab, shouldStamp, type BrushSettings, type Dab } from "@stb/brush";
+import { makeDab, type BrushSettings, type Dab } from "@stb/brush";
 import { EXT_ID, PARAM, DEFAULT_SETTINGS, type Settings } from "@stb/params";
 import { maskPatch, readMask } from "@stb/persistence";
-import { paintDabs, paintWash } from "@stb/wash";
 import { buildStage } from "@stb/stage";
 import { decodePerceptual, encodePerceptual, smoothSkin, type Image } from "@stb/model";
 import { CURRENT_PROCESS_VERSION } from "@/catalog/types";
 import { checkStageContract } from "@/extensions/stage-validation";
+import { shouldStamp } from "@/modules/develop/brush";
 import { CoverageBaker, coverageSignature } from "@/rendering/webgl/mask-coverage";
 import type { WebGLRenderer } from "@/rendering/webgl/renderer";
 import {
@@ -351,7 +351,7 @@ function stroke(brush: BrushSettings, x0 = 0.05, x1 = 0.95, y = 0.5, aspect = 1.
   let last = { x: x0, y };
   for (let px = x0 * 1500; px <= x1 * 1500; px += 2) {
     const p = { x: px / 1500, y };
-    if (!shouldStamp(last, p, brush, aspect)) continue;
+    if (!shouldStamp(last, p, brush.brushSize, aspect)) continue;
     dabs.push(makeDab(p, brush, false, false));
     last = p;
   }
@@ -408,11 +408,12 @@ describe("Skin Tone Brush's cost while painting", () => {
     });
   });
 
-  // What one more dab costs where it lands. The overlay draws its tint on the
-  // main thread: only the new dab, in well under a frame. Core signs and bakes
-  // the coverage off the main thread, in the render worker: measured here, not
-  // held to a bound, since the extension has no say in it.
-  it("draws each dab's tint well under a frame, at every brush size, with a long history", () => {
+  // What one more dab costs where it lands. The overlay writes the edit on the
+  // main thread, in well under a frame; core's BrushMaskTint draws the tint.
+  // Core signs and bakes the coverage off the main thread, in the render
+  // worker: measured here, not held to a bound, since the extension has no say
+  // in it.
+  it("writes each dab's edit well under a frame, at every brush size, with a long history", () => {
     const history = Array.from({ length: 12 }, (_, i) => stroke({ ...BRUSH, brushSize: 0.01 }, 0.05, 0.95, 0.05 + i * 0.075)).flat();
     const cases: [string, Dab[], Dab[]][] = [
       ["largest brush", [], stroke({ ...BRUSH, brushSize: 0.5 })],
@@ -421,16 +422,9 @@ describe("Skin Tone Brush's cost while painting", () => {
       [`smallest brush over ${history.length} dabs`, history, stroke({ ...BRUSH, brushSize: 0.01 }, 0.05, 0.95, 0.52)],
       [`largest brush over ${history.length} dabs`, history, stroke({ ...BRUSH, brushSize: 0.5 })],
     ];
-    const canvas = document.createElement("canvas");
-    canvas.width = 1500;
-    canvas.height = 1000;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("no 2D canvas");
-    const geo = { toScreen: (u: number, v: number) => ({ x: u * 1500, y: v * 1000 }), radiusToScreen: (r: number) => r * 1000 };
     for (const [name, before, dabs] of cases) {
       const baker = new CoverageBaker();
-      const worst = { edit: 0, sign: 0, bake: 0, tint: 0, whole: 0 };
-      paintWash(ctx, before, geo, 1500, 1000);
+      const worst = { edit: 0, sign: 0, bake: 0 };
       for (let n = 1; n <= dabs.length; n++) {
         const te = performance.now();
         const edit = maskPatch([...readMask({ [PARAM.mask]: [...before, ...dabs.slice(0, n - 1)] }), dabs[n - 1]]);
@@ -440,25 +434,16 @@ describe("Skin Tone Brush's cost while painting", () => {
         const t1 = performance.now();
         baker.bake(items, 1.5);
         const t2 = performance.now();
-        paintDabs(ctx, dabs.slice(n - 1, n), geo);
-        ctx.getImageData(0, 0, 1, 1);
-        const t3 = performance.now();
         if (n === 1) continue;
         worst.edit = Math.max(worst.edit, t0 - te);
         worst.sign = Math.max(worst.sign, t1 - t0);
         worst.bake = Math.max(worst.bake, t2 - t1);
-        worst.tint = Math.max(worst.tint, t3 - t2);
       }
-      const t4 = performance.now();
-      paintWash(ctx, [...before, ...dabs], geo, 1500, 1000);
-      ctx.getImageData(0, 0, 1, 1);
-      worst.whole = performance.now() - t4;
       console.log(
-        `[stb-gpu] ${name}, ${dabs.length} dabs: worst dab: edit ${worst.edit.toFixed(1)} ms and tint ${worst.tint.toFixed(1)} ms on the main thread; ` +
-          `in the worker, signing ${worst.sign.toFixed(1)} ms and baking ${worst.bake.toFixed(1)} ms. ` +
-          `Whole tint (zoom, undo): ${worst.whole.toFixed(1)} ms`,
+        `[stb-gpu] ${name}, ${dabs.length} dabs: worst dab: edit ${worst.edit.toFixed(1)} ms on the main thread; ` +
+          `in the worker, signing ${worst.sign.toFixed(1)} ms and baking ${worst.bake.toFixed(1)} ms`,
       );
-      expect(worst.edit + worst.tint).toBeLessThan(8);
+      expect(worst.edit).toBeLessThan(8);
     }
   });
 });

@@ -16,13 +16,12 @@ import { BRUSH_DEFAULTS, fakeApi, type Rig } from "./support/fake-api";
 let rig: Rig;
 
 beforeAll(() => {
-  // jsdom has no pointer capture and no 2D canvas (test/wash.test.ts draws the tint).
+  // jsdom has no pointer capture.
   Object.assign(HTMLElement.prototype, {
     setPointerCapture() {},
     releasePointerCapture() {},
     hasPointerCapture: () => false,
   });
-  Object.assign(HTMLCanvasElement.prototype, { getContext: () => null });
 });
 
 beforeEach(() => {
@@ -146,43 +145,45 @@ describe("the brush overlay", () => {
     expect(tool.onAction("develop.undo")).toBe(false);
   });
 
-  it("shows the painted area only with Show mask on", () => {
-    armed();
-    expect(document.querySelector("canvas")).not.toBeNull();
-    act(() => store().getState().setShowMask(false));
-    expect(document.querySelector("canvas")).toBeNull();
+  it("lays its strokes with core's brush helpers", () => {
+    const el = armed();
+    fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(el, { clientX: 120, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    expect(rig.strokeHelperCalls).toEqual({ shouldStamp: 1, lineDabs: 0 });
+    fireEvent.pointerDown(el, { button: 0, clientX: 200, clientY: 100, shiftKey: true, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    expect(rig.strokeHelperCalls.lineDabs).toBe(1);
   });
 
-  it("adds each new dab to the tint as it is stamped, and repaints it whole only after an undo or a clear", () => {
-    const calls = { clear: 0, arc: 0 };
-    const ctx = {
-      globalCompositeOperation: "source-over",
-      fillStyle: "",
-      setTransform() {},
-      clearRect: () => void calls.clear++,
-      createRadialGradient: () => ({ addColorStop() {} }),
-      beginPath() {},
-      arc: () => void calls.arc++,
-      fill() {},
-    };
-    // A counting stand-in for the members the tint draws with.
-    const getContext = HTMLCanvasElement.prototype.getContext;
-    Object.assign(HTMLCanvasElement.prototype, { getContext: () => ctx });
-    try {
-      const el = armed();
-      expect(calls).toEqual({ clear: 1, arc: 0 });
-      fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
-      for (let x = 110; x <= 200; x += 10) fireEvent.pointerMove(el, { clientX: x, clientY: 100, pointerId: 1 });
-      fireEvent.pointerUp(el, { pointerId: 1 });
-      const dabs = mask().length;
-      expect(dabs).toBeGreaterThan(5);
-      expect(calls).toEqual({ clear: 1, arc: dabs });
-      act(() => rig.develop.setState({ paramBag: { ...rig.params(), [PARAM.mask]: mask().slice(0, 2) } }));
-      expect(calls).toEqual({ clear: 2, arc: dabs + 2 });
-      act(() => rig.develop.setState({ paramBag: { ...rig.params(), [PARAM.mask]: [] } }));
-      expect(calls).toEqual({ clear: 3, arc: dabs + 2 });
-    } finally {
-      Object.assign(HTMLCanvasElement.prototype, { getContext });
-    }
+  it("erases along a Shift+click line with Alt held", () => {
+    const el = armed();
+    fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    fireEvent.pointerDown(el, { button: 0, clientX: 200, clientY: 100, shiftKey: true, altKey: true, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    const line = mask().slice(1);
+    expect(line.every((d) => d.erase)).toBe(true);
+    expect(line[0]).toMatchObject({ radius: BRUSH_DEFAULTS.size, opacity: BRUSH_DEFAULTS.opacity, flow: BRUSH_DEFAULTS.flow, strokeStart: true });
+  });
+
+  it("tints the painted area with core's tint only with Show mask on", () => {
+    const el = armed();
+    fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    expect(rig.maskTint()).toBe(rig.params()[PARAM.mask]);
+    act(() => store().getState().setShowMask(false));
+    expect(rig.maskTint()).toBeNull();
+  });
+
+  it("hands the tint the same list until the mask changes, so a stroke draws only its new dabs", () => {
+    const el = armed();
+    const before = rig.maskTint();
+    expect(before).toEqual([]);
+    act(() => store().getState().setBrush({ brushSize: 0.1 }));
+    expect(rig.maskTint()).toBe(before);
+    fireEvent.pointerDown(el, { button: 0, clientX: 100, clientY: 100, pointerId: 1 });
+    expect(rig.maskTint()).toBe(rig.params()[PARAM.mask]);
+    fireEvent.pointerUp(el, { pointerId: 1 });
   });
 });

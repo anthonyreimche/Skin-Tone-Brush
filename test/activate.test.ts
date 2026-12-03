@@ -28,8 +28,9 @@ describe("activate", () => {
   });
 
   it("keeps the manifest and package versions in step", () => {
-    expect(manifest.version).toBe("1.1.0");
+    expect(manifest.version).toBe("1.1.1");
     expect(pkg.version).toBe(manifest.version);
+    expect(manifest.minAppVersion).toBe("3.2.9");
     expect(manifest.license).toBe("GPL-3.0-or-later");
     expect(pkg.license).toBe(manifest.license);
   });

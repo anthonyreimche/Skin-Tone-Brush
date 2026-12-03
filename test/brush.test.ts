@@ -2,7 +2,7 @@
 // edit: what reaches the param bag and which undo steps it makes.
 
 import { beforeEach, describe, expect, it } from "vitest";
-import { DAB_SPACING, lineDabs, makeDab, shouldStamp, type BrushSettings, type Dab } from "../src/brush";
+import { brushPatch, dabStyle, makeDab, officialBrush, type BrushSettings, type Dab } from "../src/brush";
 import { DEFAULT_SETTINGS, PARAM, readSettings } from "../src/params";
 import { appendDabs, clearMask, commitSlider, endStroke, hasPaint, maskPatch, readMask, resetAll, setSlider } from "../src/persistence";
 import { initRuntime } from "../src/rt";
@@ -30,20 +30,20 @@ describe("the stroke model", () => {
     expect(makeDab({ x: 0, y: 0 }, { ...BRUSH, brushErase: true }, false, true).erase).toBe(true);
   });
 
-  it("spaces dabs a quarter radius apart, round on screen", () => {
-    const step = BRUSH.brushSize * DAB_SPACING;
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: step * 0.99 }, BRUSH, 2)).toBe(false);
-    expect(shouldStamp({ x: 0, y: 0 }, { x: 0, y: step }, BRUSH, 2)).toBe(true);
-    // Across the width, a 2:1 image doubles the screen distance.
-    expect(shouldStamp({ x: 0, y: 0 }, { x: step / 2, y: 0 }, BRUSH, 2)).toBe(true);
+  it("takes everything but the place from the brush for a Shift+click line", () => {
+    expect(dabStyle(BRUSH, false)).toEqual({ radius: 0.1, erase: false, feather: 0.4, opacity: 0.8, flow: 0.6 });
+    expect(dabStyle(BRUSH, true).erase).toBe(true);
   });
 
-  it("draws a Shift+click line as one stroke at that spacing", () => {
-    const dabs = lineDabs({ x: 0, y: 0.5 }, { x: 0, y: 0.6 }, BRUSH, 1, false);
-    expect(dabs).toHaveLength(Math.ceil(0.1 / (BRUSH.brushSize * DAB_SPACING) - 1e-9));
-    expect(dabs.filter((d) => d.strokeStart)).toHaveLength(1);
-    expect(dabs[0].strokeStart).toBe(true);
-    expect(dabs[dabs.length - 1].y).toBeCloseTo(0.6, 12);
+  it("hands core's brush controls its settings and takes theirs back", () => {
+    expect(officialBrush(BRUSH)).toEqual({ size: 0.1, feather: 0.4, opacity: 0.8, flow: 0.6 });
+    expect(brushPatch({ size: 0.2, feather: 0.1, opacity: 0.5, flow: 0.3 })).toEqual({
+      brushSize: 0.2,
+      brushFeather: 0.1,
+      brushOpacity: 0.5,
+      brushFlow: 0.3,
+    });
+    expect(brushPatch({ flow: 0.7 })).toEqual({ brushFlow: 0.7 });
   });
 });
 

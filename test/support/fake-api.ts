@@ -4,14 +4,18 @@
 //
 // The develop store is a zustand store holding the photo's param bag, so the
 // panel and the overlay re-render when it changes, and each commitEdit is
-// recorded. Core's Slider is a stub that keeps the props it was last drawn
-// with, so a test can drive a drag and its release. The UI kit pieces are
-// plain DOM. The canvas tool is held by whoever set it last, as core's is,
+// recorded. Core's Slider, BrushControls and BrushMaskTint are stubs that
+// keep the props they were last drawn with, so a test can drive a drag and its
+// release. The UI kit pieces are plain DOM. The canvas tool is held by whoever set it last, as core's is,
 // and the overlay mapping is a 400 × 200 image at the overlay's origin.
 
 import * as React from "react";
 import { create } from "zustand";
 import type {
+  BrushControlsProps,
+  BrushDab,
+  BrushDabStyle,
+  BrushPoint,
   ButtonProps,
   CanvasTool,
   DevelopOverlayState,
@@ -41,9 +45,17 @@ type FakeMembers = Pick<
   components: Pick<SafelightAPI["components"], "Slider">;
   develop: Pick<
     SafelightAPI["develop"],
-    "setCanvasTool" | "useCanvasToolHeld" | "setCanvasCursor" | "useDevelopOverlay" | "brush" | "BrushCursor" | "framePoint"
+    | "setCanvasTool"
+    | "useCanvasToolHeld"
+    | "setCanvasCursor"
+    | "useDevelopOverlay"
+    | "brush"
+    | "BrushCursor"
+    | "BrushControls"
+    | "BrushMaskTint"
+    | "framePoint"
   >;
-  ui: Pick<SafelightAPI["ui"], "Button" | "Row" | "Stack" | "Toggle" | "tokens">;
+  ui: Pick<SafelightAPI["ui"], "Button" | "Row" | "Stack" | "Toggle">;
   stores: Pick<SafelightAPI["stores"], "create" | "useDevelopStore">;
   keybindings: Pick<SafelightAPI["keybindings"], "getBinding">;
 };
@@ -79,6 +91,25 @@ function stepBrush(action: string, brush: Partial<Record<BrushSetting, number>>)
   return s && now !== undefined ? { key: s.key, value: now + s.by } : null;
 }
 
+// Core's stroke spacing, Masking's: a quarter of the radius, round on screen.
+const SPACING = 0.25;
+const onScreen = (a: BrushPoint, b: BrushPoint, aspect: number) => Math.hypot((b.x - a.x) * aspect, b.y - a.y);
+
+function shouldStamp(last: BrushPoint | null, cur: BrushPoint, size: number, aspect: number, spacing = SPACING): boolean {
+  return last === null || onScreen(last, cur, aspect) >= size * spacing;
+}
+
+function lineDabs<D extends BrushDabStyle>(from: BrushPoint, to: BrushPoint, dab: D, aspect: number, spacing = SPACING) {
+  const { tip, ...rest } = dab;
+  const steps = Math.max(1, Math.ceil(onScreen(from, to, aspect) / (dab.radius * spacing)));
+  const dabs: (Omit<D, "tip"> & BrushPoint & Pick<BrushDab, "strokeStart" | "tip">)[] = [];
+  for (let i = 1; i <= steps; i++) {
+    const at = { x: from.x + ((to.x - from.x) * i) / steps, y: from.y + ((to.y - from.y) * i) / steps };
+    dabs.push(i === 1 ? { ...rest, ...at, strokeStart: true, ...(tip === undefined ? {} : { tip }) } : { ...rest, ...at });
+  }
+  return dabs;
+}
+
 export interface BrushCursorSeen {
   at: { x: number; y: number } | "centre" | null;
   size: number;
@@ -106,6 +137,12 @@ export interface Rig {
   brushCursor(): BrushCursorSeen | null;
   /** The canvas cursors asked for and not yet released, the latest last. */
   cursors: string[];
+  /** How often the extension asked core's stroke helpers. */
+  strokeHelperCalls: { shouldStamp: number; lineDabs: number };
+  /** The props core's brush settings were last drawn with, while they show. */
+  brushControls(): BrushControlsProps | null;
+  /** The dabs core's painted-area tint was last drawn with, while it shows. */
+  maskTint(): readonly BrushDab[] | null;
   develop: { setState(patch: Partial<FakeDevelop>): void };
   ui: { setState(patch: { activeModule: string }): void };
 }
@@ -117,13 +154,28 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const commits: string[] = [];
   const unregistered: string[] = [];
   const cursors: string[] = [];
+  const strokeHelperCalls = { shouldStamp: 0, lineDabs: 0 };
   const sliderProps = new Map<number, SliderProps>();
   let nextSlider = 0;
   let cursorSeen: BrushCursorSeen | null = null;
+  let controlsSeen: BrushControlsProps | null = null;
+  let tintSeen: readonly BrushDab[] | null = null;
 
   function BrushCursor(props: BrushCursorSeen) {
     cursorSeen = props.at === null ? null : { ...props };
     return null;
+  }
+
+  function BrushControls(props: BrushControlsProps) {
+    controlsSeen = props;
+    React.useEffect(() => () => void (controlsSeen = null), []);
+    return React.createElement("div", { "data-testid": "brush-controls" }, props.extras);
+  }
+
+  function BrushMaskTint(props: { dabs: readonly BrushDab[] }) {
+    tintSeen = props.dabs;
+    React.useEffect(() => () => void (tintSeen = null), []);
+    return React.createElement("canvas", { "data-testid": "mask-tint" });
   }
 
   const develop = create<FakeDevelop>()((set) => ({
@@ -176,8 +228,22 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
         };
       },
       useDevelopOverlay: () => geometry,
-      brush: { defaults: BRUSH_DEFAULTS, actions: Object.keys(BRUSH_STEPS), step: stepBrush },
+      brush: {
+        defaults: BRUSH_DEFAULTS,
+        actions: Object.keys(BRUSH_STEPS),
+        step: stepBrush,
+        shouldStamp: (...args) => {
+          strokeHelperCalls.shouldStamp++;
+          return shouldStamp(...args);
+        },
+        lineDabs: (...args) => {
+          strokeHelperCalls.lineDabs++;
+          return lineDabs(...args);
+        },
+      },
       BrushCursor,
+      BrushControls,
+      BrushMaskTint,
       framePoint: (el, clientX, clientY) => {
         const r = el.getBoundingClientRect();
         return { x: clientX - r.left, y: clientY - r.top };
@@ -189,7 +255,9 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
       create,
       useDevelopStore: develop as unknown as SafelightAPI["stores"]["useDevelopStore"],
     },
-    keybindings: { getBinding: (id) => keybindings.find((k) => k.id === id)?.defaultCombo ?? "" },
+    keybindings: {
+      getBinding: (id) => keybindings.find((k) => k.id === id)?.defaultCombo ?? "",
+    },
   };
 
   return {
@@ -201,6 +269,9 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     commits,
     unregistered,
     cursors,
+    strokeHelperCalls,
+    brushControls: () => controlsSeen,
+    maskTint: () => tintSeen,
     brushCursor: () => cursorSeen,
     tool: () => {
       const s = canvas.getState();
@@ -221,11 +292,10 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
 const e = React.createElement;
 
 const ui = {
-  tokens: { surface2: "var(--color-surface-2)" },
   Button: ({ active, size: _size, variant: _variant, full: _full, ...rest }: ButtonProps) =>
     e("button", { ...rest, "data-active": active ? "true" : "false" }),
   Row: (props: RowProps) => e("div", null, props.children),
-  Stack: (props: StackProps) => e("div", null, props.children),
+  Stack: (props: StackProps) => e("div", { style: props.style }, props.children),
   Toggle: (props: ToggleProps) =>
     e(
       "label",

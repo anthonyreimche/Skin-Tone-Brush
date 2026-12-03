@@ -28,9 +28,13 @@ function isDab(value: unknown): value is Dab {
   );
 }
 
-export function readMask(bag: Readonly<Record<string, unknown>>): Dab[] {
-  const value = bag[PARAM.mask];
+/** The mask's dabs from its bag entry: the entry itself when well formed. */
+export function parseMask(value: unknown): Dab[] {
   return Array.isArray(value) && value.every(isDab) ? value : [];
+}
+
+export function readMask(bag: Readonly<Record<string, unknown>>): Dab[] {
+  return parseMask(bag[PARAM.mask]);
 }
 
 /** Whether the mask holds any paint: a list of erase strokes alone paints
@@ -63,9 +67,12 @@ export async function clearMask(): Promise<void> {
   await d.commitEdit("Clear Skin Brush");
 }
 
-/** A slider's value, live; commitSlider ends the drag as one undo step. */
+/** A slider's value, live, on its whole step and inside its range: a typed
+ *  value can be anything. commitSlider ends the drag as one undo step. */
 export function setSlider(key: SliderKey, value: number): void {
-  develop().setDynParam(PARAM[key], value);
+  const spec = SLIDERS.find((s) => s.key === key);
+  const v = Math.round(value);
+  develop().setDynParam(PARAM[key], spec ? Math.min(spec.max, Math.max(spec.min, v)) : v);
 }
 
 export function commitSlider(key: SliderKey): Promise<void> {

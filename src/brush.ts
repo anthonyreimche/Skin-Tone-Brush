@@ -2,14 +2,12 @@
 // Copyright (C) 2026 Anthony Reimche. Licensed under the GNU GPL v3 or later;
 // see LICENSE.
 
-// The brush's pure stroke model, the masking panel's rules: dabs are captured
-// in source-UV with the brush settings frozen at paint time, spaced a quarter
-// radius apart measured in aspect-corrected UV (so spacing is round on
-// screen), and Shift+click draws a straight line at that spacing. The first
-// dab of each stroke carries `strokeStart`, so core caps each stroke's opacity
-// on its own and stacks the strokes.
+// The brush's dabs: captured in source-UV with the brush settings frozen at
+// paint time. Core's brush helpers space them and lay Shift+click lines; the
+// first dab of each stroke carries `strokeStart`, so core caps each stroke's
+// opacity on its own and stacks the strokes.
 
-import type { BrushDab } from "./safelight";
+import type { BrushDab, BrushSettings as OfficialBrush } from "./safelight";
 
 export interface Point {
   x: number;
@@ -31,37 +29,34 @@ export interface Dab extends BrushDab {
   flow: number;
 }
 
-export const DAB_SPACING = 0.25;
-
-export function makeDab(p: Point, brush: BrushSettings, altKey: boolean, strokeStart: boolean): Dab {
+/** A dab of `brush` without its place, as core's lineDabs takes it. */
+export function dabStyle(brush: BrushSettings, altKey: boolean): Omit<Dab, "x" | "y" | "strokeStart"> {
   return {
-    x: p.x,
-    y: p.y,
     radius: brush.brushSize,
     erase: altKey || brush.brushErase,
     feather: brush.brushFeather,
     opacity: brush.brushOpacity,
     flow: brush.brushFlow,
-    ...(strokeStart ? { strokeStart: true } : {}),
   };
 }
 
-export function dabDistance(a: Point, b: Point, aspect: number): number {
-  return Math.hypot((b.x - a.x) * aspect, b.y - a.y);
+export function makeDab(p: Point, brush: BrushSettings, altKey: boolean, strokeStart: boolean): Dab {
+  return { x: p.x, y: p.y, ...dabStyle(brush, altKey), ...(strokeStart ? { strokeStart: true } : {}) };
 }
 
-export function shouldStamp(last: Point, cur: Point, brush: BrushSettings, aspect: number): boolean {
-  return dabDistance(last, cur, aspect) >= brush.brushSize * DAB_SPACING;
+const STORE_KEY = { size: "brushSize", feather: "brushFeather", opacity: "brushOpacity", flow: "brushFlow" } as const;
+
+/** The brush as core's brush controls and shortcuts hold it. */
+export function officialBrush(s: BrushSettings): OfficialBrush {
+  return { size: s.brushSize, feather: s.brushFeather, opacity: s.brushOpacity, flow: s.brushFlow };
 }
 
-/** A Shift+click line from the last point: its own stroke, the first dab
- *  past `from` starting it. */
-export function lineDabs(from: Point, to: Point, brush: BrushSettings, aspect: number, altKey: boolean): Dab[] {
-  const steps = Math.max(1, Math.ceil(dabDistance(from, to, aspect) / (brush.brushSize * DAB_SPACING)));
-  const dabs: Dab[] = [];
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    dabs.push(makeDab({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t }, brush, altKey, i === 1));
+/** The store patch for settings core's brush controls or shortcuts hand back. */
+export function brushPatch(o: Partial<OfficialBrush>): Partial<BrushSettings> {
+  const patch: Partial<BrushSettings> = {};
+  for (const key of Object.keys(STORE_KEY) as (keyof OfficialBrush)[]) {
+    const value = o[key];
+    if (value !== undefined) patch[STORE_KEY[key]] = value;
   }
-  return dabs;
+  return patch;
 }

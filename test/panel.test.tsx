@@ -69,11 +69,39 @@ describe("the panel", () => {
     expect(screen.getByText("Paint").getAttribute("title")).toBe("Paint over skin (Shift+K)");
   });
 
-  it("lists the brush shortcuts in a tooltip while the brush is on", () => {
+  it("leaves the brush shortcuts' tooltips to core's brush controls", () => {
     mount();
     fireEvent.click(screen.getByText("Paint"));
-    expect(screen.queryByText(/Alt erase/)).toBeNull();
-    expect(screen.getByTitle(/Alt erase/)).toBeTruthy();
+    expect(screen.queryByTitle(/erase/i)).toBeNull();
+    expect(screen.queryByTitle(/size/)).toBeNull();
+  });
+
+  it("keeps the sliders on their whole steps when a value is typed", () => {
+    const { container } = mount();
+    const smoothing = rig.sliders(container).find((s) => s.label === "Smoothing");
+    act(() => smoothing?.onChange(37.25));
+    expect(rig.params()[PARAM.smoothing]).toBe(37);
+    expect(rig.sliders(container).find((s) => s.label === "Smoothing")?.value).toBe(37);
+  });
+
+  it("stores a typed value outside the range at the range's end", () => {
+    const { container } = mount();
+    const texture = rig.sliders(container).find((s) => s.label === "Texture");
+    act(() => texture?.onChange(999));
+    expect(rig.params()[PARAM.textureAmount]).toBe(150);
+    const smoothing = rig.sliders(container).find((s) => s.label === "Smoothing");
+    act(() => smoothing?.onChange(-12));
+    expect(rig.params()[PARAM.smoothing]).toBe(0);
+  });
+
+  it("pads its body as the core panels do", () => {
+    const { container } = mount();
+    expect((container.firstElementChild as HTMLElement).style.padding).toBe("12px");
+  });
+
+  it("shows a stored value off the step on the step", () => {
+    const { container } = mount({ [PARAM.textureSize]: 62.6 });
+    expect(rig.sliders(container).find((s) => s.label === "Texture size")?.value).toBe(63);
   });
 
   it("clears the mask, and offers to only when there is paint", () => {
@@ -90,29 +118,35 @@ describe("the panel", () => {
     expect(rig.commits).toEqual(["Clear Skin Brush"]);
   });
 
-  it("shows the brush's settings while it is on, as percentages", () => {
+  it("shows core's brush controls while it is on, with the brush's settings and Show mask beside Erase", () => {
     const { container } = mount();
-    expect(rig.sliders(container).map((s) => s.label)).not.toContain("Size");
+    expect(rig.brushControls()).toBeNull();
     fireEvent.click(screen.getByText("Paint"));
-    const brush = rig.sliders(container).slice(SLIDERS.length);
-    expect(brush.map((s) => [s.label, s.value, s.defaultValue])).toEqual([
-      ["Size", 7, 7],
-      ["Feather", 40, 40],
-      ["Opacity", 90, 90],
-      ["Flow", 80, 80],
-    ]);
-    expect(screen.getByText("Erase")).toBeTruthy();
+    const controls = rig.brushControls();
+    expect(controls?.settings).toEqual({ size: 0.07, feather: 0.4, opacity: 0.9, flow: 0.8 });
+    expect(controls?.erase).toBe(false);
+    expect(rig.sliders(container).map((s) => s.label)).toEqual(SLIDERS.map((s) => s.label));
     expect(screen.getByText("Show mask")).toBeTruthy();
+    fireEvent.click(screen.getByText("Done"));
+    expect(rig.brushControls()).toBeNull();
   });
 
-  it("sets the brush from its sliders and previews the size while one is dragged", () => {
-    const { container } = mount();
+  it("sets the brush from its controls and previews the size while one is dragged", () => {
+    mount();
     fireEvent.click(screen.getByText("Paint"));
-    const size = rig.sliders(container).find((s) => s.label === "Size");
-    act(() => size?.onChange(20));
+    const controls = () => {
+      const c = rig.brushControls();
+      if (!c) throw new Error("no brush controls");
+      return c;
+    };
+    act(() => {
+      controls().onChange({ ...controls().settings, size: 0.2 });
+      controls().onPreview?.(true);
+    });
     expect(store().getState().brushSize).toBeCloseTo(0.2, 9);
     expect(store().getState().brushPreview).toBe(true);
-    act(() => size?.onCommit?.());
+    expect(controls().settings.size).toBeCloseTo(0.2, 9);
+    act(() => controls().onPreview?.(false));
     expect(store().getState().brushPreview).toBe(false);
     expect(rig.commits).toEqual([]);
   });
@@ -120,11 +154,12 @@ describe("the panel", () => {
   it("switches Erase and Show mask", () => {
     mount();
     fireEvent.click(screen.getByText("Paint"));
-    const toggle = (label: string) => screen.getByText(label).querySelector("input") as HTMLInputElement;
-    fireEvent.click(toggle("Erase"));
+    act(() => rig.brushControls()?.onEraseChange?.(true));
     expect(store().getState().brushErase).toBe(true);
-    expect(toggle("Show mask").checked).toBe(true);
-    fireEvent.click(toggle("Show mask"));
+    expect(rig.brushControls()?.erase).toBe(true);
+    const showMask = screen.getByText("Show mask").querySelector("input") as HTMLInputElement;
+    expect(showMask.checked).toBe(true);
+    fireEvent.click(showMask);
     expect(store().getState().showMask).toBe(false);
   });
 
