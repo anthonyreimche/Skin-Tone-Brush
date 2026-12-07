@@ -105,6 +105,7 @@ describe("the photo's edit", () => {
     expect(readSettings(rig.params())).toEqual(DEFAULT_SETTINGS);
     expect(readMask(rig.params())).toEqual([]);
     expect(rig.commits).toEqual(["Reset Skin Tone Brush"]);
+    expect(rig.commitDetails).toEqual(["Sliders reset · Strokes cleared"]);
   });
 
   it("reads the sliders at their defaults when absent, clamped when out of range", () => {

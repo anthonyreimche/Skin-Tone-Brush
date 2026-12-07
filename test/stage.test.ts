@@ -27,6 +27,7 @@ describe("the stage", () => {
   it("is dormant while nothing is painted, and its inline is gated the same way", () => {
     expect(stage.dormantWhen).toEqual({ [MASK_ON_KEY]: 0 });
     expect(stage.uniforms.find((u) => u.key === MASK_ON_KEY)?.default).toBe(0);
+    expect(stage.uniforms.find((u) => u.key === MASK_ON_KEY)?.computed).toBe(true);
     expect(stage.glsl.trim().startsWith(`if (${MASK_ON_KEY} > 0.5) {`)).toBe(true);
   });
 
@@ -99,5 +100,17 @@ describe("reads per draw", () => {
 
   it("reads the coverage and the result in the inline", () => {
     expect(inlineReads(stage)).toBe(2);
+  });
+});
+
+describe("computed values for a photo never opened in Develop", () => {
+  const dab = (erase: boolean) => ({ x: 0.5, y: 0.5, radius: 0.1, erase, feather: 0.5, opacity: 1, flow: 1 });
+  const run = (paramBag: Record<string, unknown>) =>
+    stage.computeUniforms?.({ photo: {} as never, paramBag, sourceSize: { width: 1, height: 1 }, readSourceSample: async () => null });
+
+  it("switches on from a stored paint stroke, off from erasing alone or an empty mask", async () => {
+    expect(await run({ [`${STAGE_ID}.${MASK_KEY}`]: [dab(false)] })).toEqual({ [MASK_ON_KEY]: 1 });
+    expect(await run({ [`${STAGE_ID}.${MASK_KEY}`]: [dab(true)] })).toEqual({ [MASK_ON_KEY]: 0 });
+    expect(await run({})).toEqual({ [MASK_ON_KEY]: 0 });
   });
 });

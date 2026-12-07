@@ -25,6 +25,7 @@ import {
   WIDE_REGION,
 } from "./glsl";
 import { LEVELS } from "./model";
+import { hasPaint, readMask } from "./persistence";
 import { MASK_KEY, MASK_ON_KEY, SLIDERS, STAGE_ID, type SliderKey } from "./params";
 import type { ProcessingStageContribution, UniformDeclaration } from "./safelight";
 
@@ -37,7 +38,7 @@ const slider = (key: SliderKey): UniformDeclaration => {
   return { key, glslType: "float", default: s.default, range: { min: s.min, max: s.max, step: 1 }, label: s.label };
 };
 
-const MASK_ON: UniformDeclaration = { key: MASK_ON_KEY, glslType: "float", default: 0, label: "Painted" };
+const MASK_ON: UniformDeclaration = { key: MASK_ON_KEY, glslType: "float", default: 0, label: "Painted", computed: true };
 
 export function buildStage(): ProcessingStageContribution {
   return {
@@ -48,6 +49,7 @@ export function buildStage(): ProcessingStageContribution {
     space: { encoding: "perceptual" },
     reads: "current",
     presetScope: "per-image",
+    computeUniforms: ({ paramBag }) => ({ [MASK_ON_KEY]: hasPaint(readMask(paramBag)) ? 1 : 0 }),
     dormantWhen: { [MASK_ON_KEY]: 0 },
     uniforms: [MASK_ON],
     textures: [{ key: MASK_KEY, kind: "coverage" }],

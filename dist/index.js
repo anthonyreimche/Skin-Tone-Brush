@@ -151,7 +151,7 @@ async function M() {
 	e.setDynParams({
 		..._(u),
 		...E([])
-	}), await e.commitEdit("Reset Skin Tone Brush");
+	}), await e.commitEdit("Reset Skin Tone Brush", { detail: "Sliders reset · Strokes cleared" });
 }
 //#endregion
 //#region src/store.ts
@@ -397,7 +397,8 @@ float stbProtection(vec3 d, vec3 low) {
 	key: p,
 	glslType: "float",
 	default: 0,
-	label: "Painted"
+	label: "Painted",
+	computed: !0
 };
 function de() {
 	return {
@@ -408,6 +409,7 @@ function de() {
 		space: { encoding: "perceptual" },
 		reads: "current",
 		presetScope: "per-image",
+		computeUniforms: ({ paramBag: e }) => ({ [p]: +!!T(w(e)) }),
 		dormantWhen: { [p]: 0 },
 		uniforms: [ue],
 		textures: [{

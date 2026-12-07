@@ -65,7 +65,7 @@ export interface FakeDevelop {
   paramBag: Record<string, unknown>;
   setDynParam(key: string, value: unknown): void;
   setDynParams(patch: Record<string, unknown>): void;
-  commitEdit(label: string): Promise<void>;
+  commitEdit(label: string, options?: { detail?: string }): Promise<void>;
 }
 
 export const IMAGE = { w: 400, h: 200 };
@@ -126,6 +126,7 @@ export interface Rig {
   params(): Readonly<Record<string, unknown>>;
   /** The labels of the undo steps the extension made, in order. */
   commits: string[];
+  commitDetails: (string | undefined)[];
   /** The latest props of each slider drawn in `root`, in document order. */
   sliders(root: ParentNode): SliderProps[];
   unregistered: string[];
@@ -152,6 +153,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
   const stages: ProcessingStageContribution[] = [];
   const keybindings: KeyActionContribution[] = [];
   const commits: string[] = [];
+  const commitDetails: (string | undefined)[] = [];
   const unregistered: string[] = [];
   const cursors: string[] = [];
   const strokeHelperCalls = { shouldStamp: 0, lineDabs: 0 };
@@ -183,7 +185,10 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     paramBag: { ...initial },
     setDynParam: (key, value) => set((s) => ({ paramBag: { ...s.paramBag, [key]: value } })),
     setDynParams: (patch) => set((s) => ({ paramBag: { ...s.paramBag, ...patch } })),
-    commitEdit: async (label) => void commits.push(label),
+    commitEdit: async (label, options) => {
+      commits.push(label);
+      commitDetails.push(options?.detail);
+    },
   }));
   const uiStore = create<{ activeModule: string }>()(() => ({ activeModule: "develop" }));
   const canvas = create<{ held: CanvasTool | null; owner: string | null }>()(() => ({ held: null, owner: null }));
@@ -236,6 +241,8 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
           strokeHelperCalls.shouldStamp++;
           return shouldStamp(...args);
         },
+        tipSpacing: () => undefined,
+        tipDabs: (dab) => [dab],
         lineDabs: (...args) => {
           strokeHelperCalls.lineDabs++;
           return lineDabs(...args);
@@ -267,6 +274,7 @@ export function fakeApi(initial: Record<string, unknown> = {}): Rig {
     keybindings,
     params: () => develop.getState().paramBag,
     commits,
+    commitDetails,
     unregistered,
     cursors,
     strokeHelperCalls,

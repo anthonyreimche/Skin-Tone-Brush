@@ -84,5 +84,5 @@ export function commitSlider(key: SliderKey): Promise<void> {
 export async function resetAll(): Promise<void> {
   const d = develop();
   d.setDynParams({ ...settingsPatch(DEFAULT_SETTINGS), ...maskPatch([]) });
-  await d.commitEdit("Reset Skin Tone Brush");
+  await d.commitEdit("Reset Skin Tone Brush", { detail: "Sliders reset · Strokes cleared" });
 }
