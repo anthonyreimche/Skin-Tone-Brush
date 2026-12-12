@@ -1,0 +1,16 @@
+{
+  "Skin Tone Brush": "肤色画笔",
+  "Paint skin smoothing": "绘制皮肤平滑",
+  "Smoothing": "平滑",
+  "Smoothing size": "平滑大小",
+  "Texture": "纹理",
+  "Texture size": "纹理大小",
+  "Paint over skin": "在皮肤上绘制",
+  "Paint over skin ({combo})": "在皮肤上绘制（{combo}）",
+  "Paint over skin: the sliders act only where you paint": "在皮肤上绘制：滑块仅作用于你绘制的区域",
+  "Paint over skin ({combo}): the sliders act only where you paint": "在皮肤上绘制（{combo}）：滑块仅作用于你绘制的区域",
+  "Paint": "绘制",
+  "Done": "完成",
+  "Clear": "清除",
+  "Show mask": "显示蒙版"
+}

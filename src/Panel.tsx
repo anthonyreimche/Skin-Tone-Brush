@@ -23,6 +23,7 @@ export function SkinPanel() {
   const showMask = store()((s) => s.showMask);
   const brush = store()((s) => s);
   const held = api.develop.useCanvasToolHeld();
+  const t = api.i18n.useT();
 
   // Another tool took the canvas (crop, masks, heal): the brush goes off.
   React.useEffect(() => {
@@ -32,17 +33,18 @@ export function SkinPanel() {
   const settings = readSettings(paramBag);
   const painted = hasPaint(readMask(paramBag));
   const combo = api.keybindings.getBinding(PAINT_ACTION_ID);
-  const paintTitle = [
-    combo ? `Paint over skin (${combo})` : "Paint over skin",
-    painted ? null : "the sliders act only where you paint",
-  ]
-    .filter(Boolean)
-    .join(": ");
+  const paintTitle = painted
+    ? combo
+      ? t("Paint over skin ({combo})", { combo })
+      : t("Paint over skin")
+    : combo
+      ? t("Paint over skin ({combo}): the sliders act only where you paint", { combo })
+      : t("Paint over skin: the sliders act only where you paint");
 
   const separationSlider = (s: SliderSpec) => (
     <Slider
       key={s.key}
-      label={s.label}
+      label={t(s.label)}
       value={Math.round(settings[s.key])}
       min={s.min}
       max={s.max}
@@ -63,10 +65,10 @@ export function SkinPanel() {
           title={paintTitle}
           onClick={() => store().getState().toggleArmed()}
         >
-          {armed ? "Done" : "Paint"}
+          {armed ? t("Done") : t("Paint")}
         </Button>
         <Button size="sm" variant="ghost" disabled={!painted} onClick={() => void clearMask()}>
-          Clear
+          {t("Clear")}
         </Button>
       </Row>
       {armed ? (
@@ -76,7 +78,7 @@ export function SkinPanel() {
           onPreview={(on) => store().getState().setBrushPreview(on)}
           erase={brush.brushErase}
           onEraseChange={(brushErase) => store().getState().setBrush({ brushErase })}
-          extras={<Toggle checked={showMask} onChange={(v: boolean) => store().getState().setShowMask(v)} label="Show mask" />}
+          extras={<Toggle checked={showMask} onChange={(v: boolean) => store().getState().setShowMask(v)} label={t("Show mask")} />}
         />
       ) : null}
     </Stack>

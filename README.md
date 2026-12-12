@@ -32,6 +32,10 @@ While the brush is on, the panel shows **Size**, **Feather**, **Opacity** and **
 - A photo with nothing painted costs nothing to render.
 - Heal blemishes first: the brush evens tone and colour, but it doesn't remove spots.
 
+## Languages
+
+From 1.2.0, on Safelight 3.2.11 or newer, the panel and its shortcut follow Safelight's language: English, French, German, Simplified Chinese and Traditional Chinese. The translations are in `locales/`, keyed by the English text. Undo's step names stay in English, because they are saved with the edit.
+
 ## Licence
 
 GPL-3.0-or-later. See `LICENSE`.

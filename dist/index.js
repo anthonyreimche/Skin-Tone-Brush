@@ -131,22 +131,22 @@ function O(e) {
 	let t = D();
 	t.setDynParams(E([...w(t.paramBag), ...e]));
 }
-function ee() {
+function k() {
 	return D().commitEdit("Skin Brush Stroke");
 }
-async function k() {
+async function A() {
 	let e = D();
 	e.setDynParams(E([])), await e.commitEdit("Clear Skin Brush");
 }
-function A(e, t) {
+function j(e, t) {
 	let n = l.find((t) => t.key === e), r = Math.round(t);
 	D().setDynParam(m[e], n ? Math.min(n.max, Math.max(n.min, r)) : r);
 }
-function j(e) {
+function M(e) {
 	let t = l.find((t) => t.key === e);
 	return D().commitEdit(t?.history ?? "Skin Tone Brush");
 }
-async function M() {
+async function N() {
 	let e = D();
 	e.setDynParams({
 		..._(u),
@@ -155,9 +155,9 @@ async function M() {
 }
 //#endregion
 //#region src/store.ts
-var N = null;
-function P() {
-	return N = y.stores.create()((e) => ({
+var P = null;
+function ee() {
+	return P = y.stores.create()((e) => ({
 		brushSize: y.develop.brush.defaults.size,
 		brushFeather: y.develop.brush.defaults.feather,
 		brushOpacity: y.develop.brush.defaults.opacity,
@@ -171,11 +171,11 @@ function P() {
 		setShowMask: (t) => e({ showMask: t }),
 		setBrush: (t) => e(t),
 		setBrushPreview: (t) => e({ brushPreview: t })
-	})), N;
+	})), P;
 }
 function F() {
-	if (!N) throw Error("[skin-tone-brush] store used before activate()");
-	return N;
+	if (!P) throw Error("[skin-tone-brush] store used before activate()");
+	return P;
 }
 //#endregion
 //#region src/Overlay.tsx
@@ -189,20 +189,20 @@ function I(e) {
 		brushErase: a
 	};
 }
-function L() {
+function te() {
 	let n = y.stores.useDevelopStore, r = F()((e) => e.armed), i = F()((e) => e.showMask), a = F()((e) => e.brushSize), o = F()((e) => e.brushFeather), s = F()((e) => e.brushErase), c = F()((e) => e.brushPreview), l = n((e) => e.photoId), u = n((e) => e.paramBag[m.mask]), { rect: d, toImage: f, toScreen: p, radiusToScreen: h, imageAspect: g } = y.develop.useDevelopOverlay(), _ = v.useMemo(() => C(u), [u]), [b, x] = v.useState(!1), [S, w] = v.useState(null), T = v.useRef(null), E = v.useRef(null), D = r && !!d && !!l && !!f && !!p && !!h;
 	v.useEffect(() => {
 		if (D) return y.develop.setCanvasCursor("crosshair", { priority: 20 });
 	}, [D]), v.useEffect(() => {
 		T.current = null, E.current = null;
 	}, [l]);
-	let k = (n) => {
+	let A = (n) => {
 		if (!D || n.button !== 0 || !f) return;
 		let r = y.develop.framePoint(n.currentTarget, n.clientX, n.clientY), i = f(r.x, r.y);
 		n.preventDefault(), n.stopPropagation(), n.currentTarget.setPointerCapture(n.pointerId);
 		let a = I(F().getState());
 		O(n.shiftKey && E.current ? y.develop.brush.lineDabs(E.current, i, e(a, n.altKey), g) : [t(i, a, n.altKey, !0)]), E.current = i, T.current = { last: i }, w(r);
-	}, A = (e) => {
+	}, j = (e) => {
 		if (!D || !f) return;
 		let n = y.develop.framePoint(e.currentTarget, e.clientX, e.clientY);
 		w(n), x(e.altKey);
@@ -210,17 +210,17 @@ function L() {
 		if (!r) return;
 		let i = f(n.x, n.y), a = I(F().getState());
 		y.develop.brush.shouldStamp(r.last, i, a.brushSize, g) && (O([t(i, a, e.altKey, !1)]), r.last = i, E.current = i);
-	}, j = (e) => {
-		T.current && (T.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), ee());
+	}, M = (e) => {
+		T.current && (T.current = null, e.currentTarget.hasPointerCapture(e.pointerId) && e.currentTarget.releasePointerCapture(e.pointerId), k());
 	};
 	if (!D) return null;
-	let M = b || s;
+	let N = b || s;
 	return /* @__PURE__ */ v.createElement("div", {
 		"data-testid": "skin-tone-brush-overlay",
-		onPointerDown: k,
-		onPointerMove: A,
-		onPointerUp: j,
-		onPointerCancel: j,
+		onPointerDown: A,
+		onPointerMove: j,
+		onPointerUp: M,
+		onPointerCancel: M,
 		onPointerLeave: () => {
 			T.current || w(null);
 		},
@@ -234,55 +234,55 @@ function L() {
 		at: c ? "centre" : S,
 		size: a,
 		feather: o,
-		erase: M
+		erase: N
 	}));
 }
-function R(e, t) {
+function L(e, t) {
 	let n = y.develop.brush.step(e, r(F().getState()));
 	return n ? (t && F().getState().setBrush(i({ [n.key]: n.value })), !0) : !1;
 }
-var z = {
-	overlay: L,
+var R = {
+	overlay: te,
 	zoomable: !0,
 	onEscape: () => F().getState().setArmed(!1),
-	onAction: (e) => R(e, !0),
-	wants: (e) => R(e, !1)
+	onAction: (e) => L(e, !0),
+	wants: (e) => L(e, !1)
 };
 //#endregion
 //#region src/Panel.tsx
-function B() {
-	let { Slider: e } = y.components, { BrushControls: t } = y.develop, { Button: n, Toggle: a, Row: o, Stack: s } = y.ui, u = y.stores.useDevelopStore, d = u((e) => e.paramBag), f = F()((e) => e.armed), p = F()((e) => e.showMask), m = F()((e) => e), h = y.develop.useCanvasToolHeld();
+function z() {
+	let { Slider: e } = y.components, { BrushControls: t } = y.develop, { Button: n, Toggle: a, Row: o, Stack: s } = y.ui, u = y.stores.useDevelopStore, d = u((e) => e.paramBag), f = F()((e) => e.armed), p = F()((e) => e.showMask), m = F()((e) => e), h = y.develop.useCanvasToolHeld(), _ = y.i18n.useT();
 	v.useEffect(() => {
 		f && !h && F().getState().setArmed(!1);
 	}, [f, h]);
-	let _ = g(d), b = T(w(d)), x = y.keybindings.getBinding(c), S = [x ? `Paint over skin (${x})` : "Paint over skin", b ? null : "the sliders act only where you paint"].filter(Boolean).join(": ");
+	let b = g(d), x = T(w(d)), S = y.keybindings.getBinding(c), C = x ? S ? _("Paint over skin ({combo})", { combo: S }) : _("Paint over skin") : S ? _("Paint over skin ({combo}): the sliders act only where you paint", { combo: S }) : _("Paint over skin: the sliders act only where you paint");
 	return /* @__PURE__ */ v.createElement(s, {
 		gap: 6,
 		style: { padding: 12 }
 	}, /* @__PURE__ */ v.createElement(s, { gap: 2 }, l.map((t) => /* @__PURE__ */ v.createElement(e, {
 		key: t.key,
-		label: t.label,
-		value: Math.round(_[t.key]),
+		label: _(t.label),
+		value: Math.round(b[t.key]),
 		min: t.min,
 		max: t.max,
 		step: 1,
 		defaultValue: t.default,
-		onChange: (e) => A(t.key, e),
-		onCommit: () => void j(t.key)
+		onChange: (e) => j(t.key, e),
+		onCommit: () => void M(t.key)
 	}))), /* @__PURE__ */ v.createElement(o, {
 		gap: 6,
 		style: { marginTop: "4px" }
 	}, /* @__PURE__ */ v.createElement(n, {
 		size: "sm",
 		active: f,
-		title: S,
+		title: C,
 		onClick: () => F().getState().toggleArmed()
-	}, f ? "Done" : "Paint"), /* @__PURE__ */ v.createElement(n, {
+	}, _(f ? "Done" : "Paint")), /* @__PURE__ */ v.createElement(n, {
 		size: "sm",
 		variant: "ghost",
-		disabled: !b,
-		onClick: () => void k()
-	}, "Clear")), f ? /* @__PURE__ */ v.createElement(t, {
+		disabled: !x,
+		onClick: () => void A()
+	}, _("Clear"))), f ? /* @__PURE__ */ v.createElement(t, {
 		settings: r(m),
 		onChange: (e) => F().getState().setBrush(i(e)),
 		onPreview: (e) => F().getState().setBrushPreview(e),
@@ -291,29 +291,29 @@ function B() {
 		extras: /* @__PURE__ */ v.createElement(a, {
 			checked: p,
 			onChange: (e) => F().getState().setShowMask(e),
-			label: "Show mask"
+			label: _("Show mask")
 		})
 	}) : null);
 }
 //#endregion
 //#region src/model.ts
-var V = 4096, H = .5, U = 1e-4, W = {
+var B = 4096, ne = .5, re = 1e-4, V = {
 	min: 1,
 	ratio: 20
-}, G = {
+}, H = {
 	min: 4,
 	ratio: 16
-}, K = .02, q = .1, J = (e) => Number.isInteger(e) ? `${e}.0` : String(e), Y = (e) => Array.from({ length: 6 }, (e, t) => t + 1).map((t) => `stbTap(p, dir, ${e * t} * stride)`), te = Array.from({ length: 6 }, (e, t) => {
-	let n = t + 1, [r, i] = [Y(1)[t], Y(-1)[t]];
-	return `    w = exp(-${J(n * n)} / (2.0 * t2));\n    acc += w * (${r} + ${i});\n    wsum += 2.0 * w;`;
-}).join("\n"), X = `
+}, U = .02, W = .1, G = (e) => Number.isInteger(e) ? `${e}.0` : String(e), K = (e) => Array.from({ length: 6 }, (e, t) => t + 1).map((t) => `stbTap(p, dir, ${e * t} * stride)`), q = Array.from({ length: 6 }, (e, t) => {
+	let n = t + 1, [r, i] = [K(1)[t], K(-1)[t]];
+	return `    w = exp(-${G(n * n)} / (2.0 * t2));\n    acc += w * (${r} + ${i});\n    wsum += 2.0 * w;`;
+}).join("\n"), J = `
 ivec2 stbSize() { return ivec2(floor(1.0 / uTexel + 0.5)); }
 float stbAnchor() {
   vec2 res = 1.0 / uTexel;
-  return max(res.x, res.y) / ${J(V)};
+  return max(res.x, res.y) / ${G(B)};
 }
-float stbSplitRef(float v) { return ${J(W.min)} * pow(${J(W.ratio)}, clamp(v, 0.0, 100.0) / 100.0); }
-float stbSmoothRef(float v) { return ${J(G.min)} * pow(${J(G.ratio)}, clamp(v, 0.0, 100.0) / 100.0); }
+float stbSplitRef(float v) { return ${G(V.min)} * pow(${G(V.ratio)}, clamp(v, 0.0, 100.0) / 100.0); }
+float stbSmoothRef(float v) { return ${G(H.min)} * pow(${G(H.ratio)}, clamp(v, 0.0, 100.0) / 100.0); }
 float stbSplitVariance(float size) {
   float a = stbAnchor();
   float s = stbSplitRef(size);
@@ -330,11 +330,11 @@ int stbPlan(float v2, out float t2) {
   float p = 1.0;
   for (int i = 0; i < 9; i++) {
     float q = p * 4.0;
-    if ((q - 1.0) / 3.0 + q * ${J(H)} > v2) break;
+    if ((q - 1.0) / 3.0 + q * ${G(ne)} > v2) break;
     p = q;
     n++;
   }
-  t2 = clamp((v2 - (p - 1.0) / 3.0) / p, ${J(U)}, ${J(3)});
+  t2 = clamp((v2 - (p - 1.0) / 3.0) / p, ${G(re)}, ${G(3)});
   return n;
 }
 ivec4 stbChainRegion(float v2) {
@@ -352,14 +352,14 @@ vec3 stbChainDraw(ivec2 p, vec3 own, float v2) {
   ivec2 dir = uPassIndex - 2 * level == 0 ? ivec2(1, 0) : ivec2(0, 1);
   int stride = 1 << level;
   if (level < n) {
-    return 0.375 * own + 0.25 * (${Y(1)[0]} + ${Y(-1)[0]}) + 0.0625 * (${Y(1)[1]} + ${Y(-1)[1]});
+    return 0.375 * own + 0.25 * (${K(1)[0]} + ${K(-1)[0]}) + 0.0625 * (${K(1)[1]} + ${K(-1)[1]});
   }
   vec3 acc = own;
   float wsum = 1.0;
   float w;
-${te}
+${q}
   return acc / wsum;
-}`, ne = "c.rgb = stbChainDraw(ivec2(gl_FragCoord.xy), c.rgb, stbWideVariance(textureSize, smoothSize));", re = "return stbChainRegion(stbWideVariance(textureSize, smoothSize));", ie = "c.rgb = stbChainDraw(ivec2(gl_FragCoord.xy), c.rgb, stbSplitVariance(textureSize));", ae = "return stbChainRegion(stbSplitVariance(textureSize));", oe = "\n{\n  ivec2 p = ivec2(gl_FragCoord.xy);\n  ivec2 nb = max(stbSize() / 2, ivec2(1));\n  ivec2 b = min(p / 2, nb - 1) * 2;\n  vec3 e = 0.25 * (stbAt(b) + stbAt(b + ivec2(1, 0)) + stbAt(b + ivec2(0, 1)) + stbAt(b + ivec2(1, 1)));\n  int ch = p.x % 2 + 2 * (p.y % 2);\n  c = vec4(fetchInput(p), ch == 0 ? e.r : (ch == 1 ? e.g : e.b));\n}", se = `
+}`, Y = "c.rgb = stbChainDraw(ivec2(gl_FragCoord.xy), c.rgb, stbWideVariance(textureSize, smoothSize));", ie = "return stbChainRegion(stbWideVariance(textureSize, smoothSize));", ae = "c.rgb = stbChainDraw(ivec2(gl_FragCoord.xy), c.rgb, stbSplitVariance(textureSize));", oe = "return stbChainRegion(stbSplitVariance(textureSize));", se = "\n{\n  ivec2 p = ivec2(gl_FragCoord.xy);\n  ivec2 nb = max(stbSize() / 2, ivec2(1));\n  ivec2 b = min(p / 2, nb - 1) * 2;\n  vec3 e = 0.25 * (stbAt(b) + stbAt(b + ivec2(1, 0)) + stbAt(b + ivec2(0, 1)) + stbAt(b + ivec2(1, 1)));\n  int ch = p.x % 2 + 2 * (p.y % 2);\n  c = vec4(fetchInput(p), ch == 0 ? e.r : (ch == 1 ? e.g : e.b));\n}", ce = `
 float stbPacked(ivec2 blk, int ch) {
   return fetchPrev4(clamp(blk * 2 + ivec2(ch % 2, ch / 2), ivec2(0), stbSize() - 1)).a;
 }
@@ -376,10 +376,10 @@ vec3 stbEven(highp ivec2 p) {
   return mix(top, bottom, fr.y);
 }
 float stbProtection(vec3 d, vec3 low) {
-  float ref = max((abs(low.r) + abs(low.g) + abs(low.b)) / 3.0, ${J(K)});
-  float q = dot(d, d) / (3.0 * ref * ref * ${J(q * q)});
+  float ref = max((abs(low.r) + abs(low.g) + abs(low.b)) / 3.0, ${G(U)});
+  float q = dot(d, d) / (3.0 * ref * ref * ${G(W * W)});
   return exp(-q * q);
-}`, ce = "\n{\n  ivec2 p = ivec2(gl_FragCoord.xy);\n  vec3 low = c.rgb;\n  vec3 d = stbEven(p) - low;\n  float s = clamp(smoothing, 0.0, 100.0) / 100.0;\n  float k = clamp(textureAmount, 0.0, 150.0) / 100.0;\n  c = vec4(s * stbProtection(d, low) * d + (k - 1.0) * (fetchInput(p) - low), 1.0);\n}", le = "\nif (maskOn > 0.5) {\n  float cov = mask(srcUv);\n  if (cov > 0.0) lin += cov * stageResult;\n}", Z = (e) => {
+}`, X = "\n{\n  ivec2 p = ivec2(gl_FragCoord.xy);\n  vec3 low = c.rgb;\n  vec3 d = stbEven(p) - low;\n  float s = clamp(smoothing, 0.0, 100.0) / 100.0;\n  float k = clamp(textureAmount, 0.0, 150.0) / 100.0;\n  c = vec4(s * stbProtection(d, low) * d + (k - 1.0) * (fetchInput(p) - low), 1.0);\n}", le = "\nif (maskOn > 0.5) {\n  float cov = mask(srcUv);\n  if (cov > 0.0) lin += cov * stageResult;\n}", Z = (e) => {
 	let t = l.find((t) => t.key === e);
 	if (!t) throw Error(`no slider ${e}`);
 	return {
@@ -418,30 +418,30 @@ function de() {
 		}],
 		passes: [
 			{
-				glsl: ne,
-				helpers: X,
-				region: re,
+				glsl: Y,
+				helpers: J,
+				region: ie,
 				iterations: 20,
 				channels: 4,
 				uniforms: [Z("textureSize"), Z("smoothSize")]
 			},
 			{
-				glsl: oe,
-				helpers: X,
+				glsl: se,
+				helpers: J,
 				channels: 4
 			},
 			{
-				glsl: ie,
-				helpers: X,
-				region: ae,
+				glsl: ae,
+				helpers: J,
+				region: oe,
 				iterations: 20,
 				channels: 4,
 				keep: !0,
 				uniforms: [Z("textureSize")]
 			},
 			{
-				glsl: ce,
-				helpers: `${X}\n${se}`,
+				glsl: X,
+				helpers: `${J}\n${ce}`,
 				channels: 4,
 				uniforms: [Z("smoothing"), Z("textureAmount")]
 			}
@@ -453,8 +453,8 @@ function de() {
 //#region src/index.tsx
 var Q = null, $ = null;
 function fe(e) {
-	b(e), P(), Q = e, e.registerProcessingStage(de()), $ = F().subscribe((t, n) => {
-		t.armed !== n.armed && e.develop.setCanvasTool(t.armed ? z : null);
+	b(e), ee(), Q = e, e.registerProcessingStage(de()), $ = F().subscribe((t, n) => {
+		t.armed !== n.armed && e.develop.setCanvasTool(t.armed ? R : null);
 	}), e.registerKeybinding({
 		id: c,
 		label: "Paint skin smoothing",
@@ -466,14 +466,14 @@ function fe(e) {
 	}), e.registerPanel({
 		id: s,
 		title: "Skin Tone Brush",
-		component: B,
+		component: z,
 		defaultDock: {
 			module: "develop",
 			direction: "right",
 			width: 250
 		},
 		modules: ["develop"],
-		onReset: () => void M()
+		onReset: () => void N()
 	});
 }
 function pe() {
